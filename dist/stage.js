@@ -21,7 +21,7 @@ function createCourtStage() {
   }
 
   function play() {
-    if (!current) return;
+    if (!current || current.silent) return;
     stop();
     const line = current;
     stage.dataset.speaking = line.seat;
@@ -119,8 +119,9 @@ function createCourtStage() {
       current = line;
       speaker.textContent = line.name;
       subtitle.textContent = line.text;
-      replay.disabled = false;
+      replay.disabled = Boolean(line.silent);
       back.hidden = false;
+      stop();
       play();
       document.querySelector('#stage-dialogue').focus({preventScroll:true});
       stage.scrollIntoView({block:'start'});

@@ -141,3 +141,17 @@ aside.panel { position:sticky; top:14px; }
 @media (prefers-reduced-motion:reduce) {
   #hearing-stage .actor-motion,#hearing-stage .actor-mouth { animation:none; }
 }
+.actor { pointer-events:auto; }
+.actor-motion,.actor-label { pointer-events:none; }
+.court-hotspot {
+  position:absolute; inset:0 12% -13%;
+  padding:0; border:1px solid transparent; background:transparent; border-radius:12px;
+}
+.court-hotspot:hover:enabled,.court-hotspot:focus-visible { background:#e6bb7c26; border-color:var(--gold); box-shadow:0 0 0 2px #26231dcc; }
+.actor:has(.court-hotspot:not([hidden])) .actor-label { border-color:var(--gold); text-decoration:underline; text-underline-offset:.2em; }
+.stage-controls:empty { display:none; }
+.stage-controls { padding:0 18px 14px; background:#252824; color:#f8f2e8; }
+.stage-controls p { margin:0 0 8px; }
+.stage-action-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:8px; }
+.stage-action-row button { padding:6px 9px; font-size:.875rem; border-color:#a88b62; background:#393a2d; }
+.review-tools textarea { min-height:10rem; }
