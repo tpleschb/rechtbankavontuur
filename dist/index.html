@@ -22,11 +22,12 @@ fieldset{border:0;padding:0;margin:16px 0}legend,label{font-weight:650}fieldset 
 .question-row{padding:10px 0;border-top:1px solid #ded9ce;margin-top:8px}
 @media(max-width:680px){main{padding:18px 14px 40px}.layout{grid-template-columns:1fr}nav ol{display:flex;flex-wrap:wrap}nav li{font-size:.875rem;flex:1 0 auto}}
 </style>
+<link rel="stylesheet" href="courtroom.css">
 </head>
 <body>
-<header><div class="brand">⚖ Rechtbankavontuur</div></header>
+<header><div class="brand"><span aria-hidden="true">⚖</span> Rechtbankavontuur</div></header>
 <main>
-<section class="hero"><div class="kicker" id="offense"></div><h1 id="case-title"></h1><p id="premise"></p><div class="actions"><button type="button" data-action="designer">Ontwerp een nieuwe zaak</button></div></section>
+<section class="hero"><img class="courtroom-image" src="art/courtroom.webp" alt="Belgisch geïnspireerde rechtszaal met een verhoogde rechtersbank, houten lessenaars en hoge ramen" width="1536" height="1024" fetchpriority="high"><div class="kicker" id="offense"></div><h1 id="case-title"></h1><p id="premise"></p><div class="actions"><button type="button" data-action="designer">Ontwerp een nieuwe zaak</button></div></section>
 <section class="panel" id="designer" hidden aria-labelledby="designer-heading" style="margin-top:16px"><h2 id="designer-heading">Ontwerp een zaak</h2><p>Maak een variant van een bestaande zaak of schrijf een geheel nieuw dossier.</p><form id="case-form"><label for="theme">Onderwerp</label> <select id="theme" name="theme"><option value="random">Verras me</option><option value="fiets">Verdwenen fiets</option><option value="bord">Vernield uithangbord</option><option value="gitaar">Verdwenen gitaar</option></select><p><label><input type="checkbox" name="hard"> Extra uitdaging</label><br><small>In deze zaken kan de handeling duidelijk zijn terwijl de bedoeling betwist blijft, of kunnen meerdere bronnen samen sterk bewijs vormen.</small></p><p id="replace-note" hidden>Een nieuwe zaak vervangt je huidige zitting.</p><div class="actions"><button type="button" class="secondary" data-action="custom">Maak een volledig eigen zaak</button><button type="submit">Maak variant en start</button><button type="button" class="secondary" data-action="original">Terug naar de kaszaak</button><button type="button" class="secondary" data-action="designer">Sluit</button></div></form></section>
 <section class="panel" id="custom-editor" hidden aria-labelledby="editor-heading">
 <h2 id="editor-heading" tabindex="-1">Maak een volledig eigen zaak</h2>
@@ -56,16 +57,41 @@ fieldset{border:0;padding:0;margin:16px 0}legend,label{font-weight:650}fieldset 
 </form>
 <p id="editor-status" role="status"></p>
 </section>
+<ul class="court-cast" id="court-cast" aria-label="Plaatsen in de rechtszaal"></ul>
 <nav aria-label="Fasen van de zitting"><ol id="progress"></ol></nav>
 <div class="layout"><section class="panel" id="scene" aria-labelledby="heading"></section><aside class="panel" id="dossier" aria-label="Dossier"></aside></div>
 </main>
 <script src="cases.js"></script>
 <script src="editor.js"></script>
 <script>
+const portraits = {judge:'judge',om:'prosecutor',def:'lawyer'};
+const witnessPortraits = ['witness-noor','witness-sam','witness-ines'];
+function portrait(file) {
+  return '<img class="portrait" src="art/'+file+'.webp" alt="" width="360" height="360">';
+}
+function witnessPortrait(w) {
+  return witnessPortraits[caseWitnesses().indexOf(w)%witnessPortraits.length];
+}
+function seat(role, name, file, current) {
+  return '<li'+(current?' class="current" aria-current="true"':'')+'><span class="seat-portrait'+(file?'':' seat-empty')+'">'+
+    (file?portrait(file):'<span aria-hidden="true">—</span>')+'</span><div><span class="seat-role">'+role+'</span><span class="seat-name">'+escapeText(name)+'</span></div></li>';
+}
+function renderCast() {
+  const witness = caseWitnesses().find(w=>w.id===game.speaker);
+  document.querySelector('#court-cast').innerHTML =
+    seat('Rechter','Jij',portraits.judge,!game.speaker)+
+    seat('Procureur des Konings',parties[0].name,portraits.om,game.speaker==='om')+
+    seat('Advocaat',parties[1].name,portraits.def,game.speaker==='def')+
+    seat('Getuigenbank',witness?.name??'Vrij',witness?witnessPortrait(witness):null,Boolean(witness));
+}
+function character(person, file, content) {
+  return '<article class="card character'+(game.speaker===person.id?' current':'')+'"><div class="character-portrait">'+portrait(file)+'</div><div class="character-body"><h3>'+
+    escapeText(person.name)+'</h3><p class="role">'+escapeText(person.role)+'</p>'+content+'</div></article>';
+}
 const phases = ['Opening', 'Verhoor', 'Slotpleidooien', 'Vonnis', 'Feedback'];
 const parties = [
-  {id:'om', name:'Yara De Smet', role:'Procureur · Openbaar Ministerie', action:'Hoor de procureur', statement:'Noor zegt dat ze vlak voor de klap een herkenbare groene jas zag. Op de foto ligt een baksteen tussen het glas. Er was eerder die middag ruzie over de haag. Wij verdenken Elias ervan de steen met opzet te hebben gegooid.'},
-  {id:'def', name:'Mila Van den Broeck', role:'Advocate van Elias', action:'Hoor de verdediging', statement:'Elias zegt dat hij rond de klap in zijn schuurtje was. Een jas herkennen is iets anders dan een gezicht of een worp zien. De foto toont schade, maar koppelt de baksteen niet aan Elias.'}
+  {id:'om', name:'Yara De Smet', role:'Procureur des Konings · Openbaar Ministerie', action:'Hoor de procureur', statement:'Noor zegt dat ze vlak voor de klap een herkenbare groene jas zag. Op de foto ligt een baksteen tussen het glas. Er was eerder die middag ruzie over de haag. Wij verdenken Elias ervan de steen met opzet te hebben gegooid.'},
+  {id:'def', name:'Mila Van den Broeck', role:'Advocaat van de beklaagde', action:'Hoor de verdediging', statement:'Elias zegt dat hij rond de klap in zijn schuurtje was. Een jas herkennen is iets anders dan een gezicht of een worp zien. De foto toont schade, maar koppelt de baksteen niet aan Elias.'}
 ];
 const witnesses = [
   {id:'noor', name:'Noor Peeters', role:'Eigenares van de kas', action:'Roep Noor op', questions:[
@@ -92,7 +118,7 @@ const original = {
 };
 let activeCase = original;
 const variantsByTheme = new Map();
-const newGame = () => ({phase:0, heard:[], called:[], answers:[], photo:false, closed:[], findingAct:'', findingIntent:'', verdict:'', reason:'', evidence:[]});
+const newGame = () => ({phase:0, speaker:'', heard:[], called:[], answers:[], photo:false, closed:[], findingAct:'', findingIntent:'', verdict:'', reason:'', evidence:[]});
 let game = newGame();
 const scene = document.querySelector('#scene');
 const dossier = document.querySelector('#dossier');
@@ -178,9 +204,10 @@ document.querySelector('#case-form').addEventListener('submit', event => {
 });
 function render(focus=false, action='') {
   document.querySelector('#progress').innerHTML = phases.map((name,i)=>'<li '+(i===game.phase?'aria-current="step"':i<game.phase?'class="done"':'')+'>'+name+'</li>').join('');
-  document.querySelector('#offense').textContent = 'Strafzaak · '+activeCase.offense;
+  document.querySelector('#offense').textContent = 'Correctionele rechtbank · '+activeCase.offense;
   document.querySelector('#case-title').textContent = activeCase.title;
   document.querySelector('#premise').textContent = activeCase.intro;
+  renderCast();
   renderDossier();
   if (game.phase===0) renderOpening();
   if (game.phase===1) renderHearing();
@@ -207,18 +234,26 @@ function renderOpening() {
 }
 function renderHearing() {
   scene.innerHTML = heading('Leid het verhoor')+'<p>Geef beide partijen het woord. Jij beslist welke getuigen je oproept en welke vragen je stelt.</p>'+
-    parties.map(p=>'<article class="card"><h3>'+p.name+'</h3><p class="role">'+p.role+'</p>'+
-      (game.heard.includes(p.id)?'<p tabindex="-1" data-reply="hear-'+p.id+'">“'+escapeText(partyStatement(p))+'”</p>':button(p.action,'hear-'+p.id,true))+'</article>').join('')+
+    parties.map(p=>character(p,portraits[p.id],game.heard.includes(p.id)
+      ? '<p tabindex="-1" data-reply="hear-'+p.id+'">“'+escapeText(partyStatement(p))+'”</p>'
+      : button(p.action,'hear-'+p.id,true))).join('')+
     '<h3 style="margin-top:24px">Getuigen</h3>'+
-    caseWitnesses().map(w=>'<article class="card"><h3>'+escapeText(w.name)+'</h3><p class="role">'+escapeText(w.role)+'</p>'+
-      (game.called.includes(w.id)?w.questions.map(([q,a],i)=>'<div class="actions">'+(answered(w,i)?'<div tabindex="-1" data-reply="ask-'+w.id+':'+i+'"><strong>'+escapeText(q)+'</strong><p>“'+escapeText(a)+'”</p></div>':button(q,'ask-'+w.id+':'+i,true))+'</div>').join(''):button(w.action??'Roep '+w.name+' op','call-'+w.id,true))+'</article>').join('')+
+    caseWitnesses().map(w=>character(w,witnessPortrait(w),game.called.includes(w.id)
+      ? w.questions.map(([q,a],i)=>{
+          const action='ask-'+w.id+':'+i;
+          return answered(w,i)
+            ? '<div tabindex="-1" data-reply="'+action+'"><strong>'+escapeText(q)+'</strong><p>“'+escapeText(a)+'”</p></div>'
+            : '<div class="actions">'+button(q,action,true)+'</div>';
+        }).join('')
+      : button(w.action??'Roep '+w.name+' op','call-'+w.id,true))).join('')+
     '<div class="actions">'+button('Sluit het verhoor','close',false,!heardBoth())+'</div>'+
     (heardBoth()?'':'<p><small>Hoor eerst de procureur en de verdediging.</small></p>');
 }
 function renderClosing() {
   scene.innerHTML = heading('Hoor de slotpleidooien')+'<p>Geef de procureur en de advocate nog één keer het woord. Hun argumenten sluiten aan bij wat jij hebt onderzocht.</p>'+
-    parties.map(p=>'<article class="card"><h3>'+p.name+'</h3><p class="role">'+p.role+'</p>'+
-      (game.closed.includes(p.id)?'<p tabindex="-1" data-reply="plea-'+p.id+'">“'+escapeText(closing(p.id))+'”</p>':button(p.action,'plea-'+p.id,true))+'</article>').join('')+
+    parties.map(p=>character(p,portraits[p.id],game.closed.includes(p.id)
+      ? '<p tabindex="-1" data-reply="plea-'+p.id+'">“'+escapeText(closing(p.id))+'”</p>'
+      : button(p.action,'plea-'+p.id,true))).join('')+
     '<div class="actions">'+button('Naar het vonnis','judge',false,game.closed.length<2)+button('Heropen het verhoor','back',true)+'</div>';
 }
 function finding(name, label) {
@@ -300,6 +335,9 @@ document.querySelector('main').addEventListener('click', event => {
   if ((type==='judge' && game.closed.length===2) || type==='revise') game.phase=3;
   if (type==='close' && heardBoth()) game.phase=2;
   if (type==='reset') game = newGame();
+  if (['start','back','close','judge','revise'].includes(type)) game.speaker='';
+  if (['hear','call','plea'].includes(type)) game.speaker=id;
+  if (type==='ask') game.speaker=id.split(':')[0];
   if (type==='hear') game.heard.push(id);
   if (type==='call') game.called.push(id);
   if (type==='ask') game.answers.push(id);
