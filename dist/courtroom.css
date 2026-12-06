@@ -59,3 +59,85 @@ aside.panel { position:sticky; top:14px; }
   .seat-portrait { width:42px; height:50px; }
   .character { grid-template-columns:65px minmax(0,1fr); gap:12px; padding:12px; }
 }
+
+/* These anchors follow the furniture in the fixed 3:2 courtroom plate. */
+.hero { min-height:0; padding:22px clamp(18px,4vw,36px); align-content:center; grid-template-columns:1fr auto; column-gap:18px; }
+.hero::before { content:none; }
+.hero .kicker,.hero h1,.hero p { grid-column:1; }
+.hero h1 { font-size:clamp(2rem,4vw,3.8rem); max-width:none; text-wrap:initial; margin:4px 0; }
+.hero .actions { grid-column:2; grid-row:1 / span 3; align-self:center; margin:0; }
+.hero p { margin:6px 0 0; max-width:76ch; }
+.hearing-stage { margin-top:14px; background:#25251f; color:#fff; border:1px solid #554737; border-radius:14px; overflow:hidden; }
+.room { position:relative; isolation:isolate; aspect-ratio:3/2; overflow:hidden; background:#27221d; }
+.room .courtroom-image { object-fit:fill; object-position:center; }
+.actor {
+  --x:0%; --y:0%; --w:12%; --tilt:0deg;
+  position:absolute; left:var(--x); top:var(--y); width:var(--w);
+  transform:translate(-50%,-100%); pointer-events:none; z-index:1;
+}
+.actor[hidden] { display:none; }
+.actor-motion { position:relative; transform-origin:50% 95%; animation:breath 5s ease-in-out infinite; }
+.actor img { display:block; width:100%; height:auto; }
+.actor .actor-mouth { position:absolute; inset:0; opacity:0; clip-path:ellipse(7% 3.5% at var(--mouth-x, 50%) var(--mouth-y, 34%)); transform-origin:var(--mouth-x, 50%) var(--mouth-y, 34%); }
+.actor[data-seat="judge"] { --x:77.7%; --y:48.2%; --w:11%; }
+.actor[data-seat="om"] { --mouth-x:54%; --x:39%; --y:69.8%; --w:14%; --tilt:2deg; }
+.actor[data-seat="def"] { --mouth-x:53%; --x:89%; --y:71.4%; --w:14%; --tilt:-2deg; }
+.actor[data-seat="witness"] { --x:77.3%; --y:57.6%; --w:9%; }
+.actor-label {
+  position:absolute; left:50%; top:100%; max-width:220%; transform:translateX(-50%);
+  padding:.15em .55em; border-radius:4px; background:#211b16ed; border:1px solid #cfa56985;
+  color:#fff3dd; font-size:clamp(.65rem,1.3vw,.9rem); font-weight:650; line-height:1.22;
+  text-align:center; width:max-content; overflow-wrap:anywhere;
+}
+.hearing-stage[data-speaking="judge"] [data-seat="judge"] .actor-motion,
+.hearing-stage[data-speaking="om"] [data-seat="om"] .actor-motion,
+.hearing-stage[data-speaking="def"] [data-seat="def"] .actor-motion,
+.hearing-stage[data-speaking="witness"] [data-seat="witness"] .actor-motion {
+  animation:speaking 1.65s ease-in-out infinite;
+  filter:drop-shadow(0 0 9px #f7c87466);
+}
+.hearing-stage[data-speaking="judge"] [data-seat="judge"] .actor-label,
+.hearing-stage[data-speaking="om"] [data-seat="om"] .actor-label,
+.hearing-stage[data-speaking="def"] [data-seat="def"] .actor-label,
+.hearing-stage[data-speaking="witness"] [data-seat="witness"] .actor-label {
+  color:#241d14; background:var(--gold);
+}
+.hearing-stage[data-speaking="judge"] [data-seat="judge"] .actor-mouth,
+.hearing-stage[data-speaking="om"] [data-seat="om"] .actor-mouth,
+.hearing-stage[data-speaking="def"] [data-seat="def"] .actor-mouth,
+.hearing-stage[data-speaking="witness"] [data-seat="witness"] .actor-mouth {
+  animation:articulate .68s steps(2,end) infinite;
+}
+@keyframes articulate {
+  0%,35%,100% { opacity:0; transform:scaleY(1); }
+  18%,60% { opacity:1; transform:scaleY(1.38); }
+  78% { opacity:1; transform:scaleY(1.17); }
+}
+@keyframes breath {
+  0%,100% { transform:rotate(var(--tilt)); }
+  50% { transform:translateY(-1.5%) rotate(var(--tilt)); }
+}
+@keyframes speaking {
+  0%,100% { transform:translateY(0) rotate(var(--tilt)); }
+  25% { transform:translateY(-3%) rotate(calc(var(--tilt) + 2deg)); }
+  47% { transform:translateY(-1%) rotate(calc(var(--tilt) - 2deg)); }
+  70% { transform:translateY(-3%) rotate(calc(var(--tilt) + 1deg)); }
+}
+.stage-console { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 18px; padding:14px 18px; background:#252824; }
+.stage-console p { margin:0; }
+.stage-console #stage-speaker { color:var(--gold); font-weight:700; }
+.stage-console #stage-subtitle { color:#f8f2e8; }
+.stage-console #stage-voice-status { color:#ead3ab; font-size:.875rem; }
+.stage-console .actions { margin:0; align-self:center; justify-content:end; }
+.stage-console button { font-size:.875rem; background:transparent; color:#fff3dd; border-color:#a88b62; padding:7px 10px; }
+.stage-console button:disabled { display:none; }
+@media (max-width:680px) {
+  .hero { display:block; }
+  .hero .actions { margin-top:12px; }
+  .stage-console { grid-template-columns:1fr; gap:10px; padding:12px; }
+  .stage-console .actions { justify-content:start; }
+  .actor-label { max-width:255%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #hearing-stage .actor-motion,#hearing-stage .actor-mouth { animation:none; }
+}
