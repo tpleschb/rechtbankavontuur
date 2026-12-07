@@ -27,7 +27,7 @@ fieldset{border:0;padding:0;margin:16px 0}legend,label{font-weight:650}fieldset 
 <body>
 <header><div class="brand"><span aria-hidden="true">⚖</span> Rechtbankavontuur</div></header>
 <main>
-<section class="hero"><div class="kicker" id="offense"></div><h1 id="case-title"></h1><p id="premise"></p><div class="actions"><button type="button" data-action="start" id="start-hearing">Open de zitting</button><button type="button" data-action="designer">Ontwerp een nieuwe zaak</button></div></section>
+<section class="hero"><div class="kicker" id="offense"></div><h1 id="case-title"></h1><p id="premise"></p><div class="actions"><button type="button" data-action="start" id="start-hearing">Open de zitting</button><button type="button" id="switch-case" data-action="civil">Speel de burgerlijke zaak</button><button type="button" data-action="designer">Ontwerp een nieuwe zaak</button></div></section>
 <section class="panel" id="designer" hidden aria-labelledby="designer-heading" style="margin-top:16px"><h2 id="designer-heading">Ontwerp een zaak</h2><p>Maak een variant van een bestaande zaak of schrijf een geheel nieuw dossier.</p><form id="case-form"><label for="theme">Onderwerp</label> <select id="theme" name="theme"><option value="random">Verras me</option><option value="fiets">Verdwenen fiets</option><option value="bord">Vernield uithangbord</option><option value="gitaar">Verdwenen gitaar</option></select><p><label><input type="checkbox" name="hard"> Extra uitdaging</label><br><small>In deze zaken kan de handeling duidelijk zijn terwijl de bedoeling betwist blijft, of kunnen meerdere bronnen samen sterk bewijs vormen.</small></p><p id="replace-note" hidden>Een nieuwe zaak vervangt je huidige zitting.</p><div class="actions"><button type="button" class="secondary" data-action="custom">Maak een volledig eigen zaak</button><button type="submit">Maak variant en start</button><button type="button" class="secondary" data-action="original">Terug naar de kaszaak</button><button type="button" class="secondary" data-action="designer">Sluit</button></div></form></section>
 <section class="panel" id="custom-editor" hidden aria-labelledby="editor-heading">
 <h2 id="editor-heading" tabindex="-1">Maak een volledig eigen zaak</h2>
@@ -60,8 +60,8 @@ fieldset{border:0;padding:0;margin:16px 0}legend,label{font-weight:650}fieldset 
 <section class="hearing-stage" id="hearing-stage" aria-label="Zittingszaal">
 <div class="room"><img class="courtroom-image" src="art/courtroom.webp" alt="Belgisch geïnspireerde rechtszaal met een verhoogde rechtersbank, houten lessenaars en hoge ramen" width="1536" height="1024" fetchpriority="high">
 <div class="actor" data-seat="judge"><div class="actor-motion"><img src="art/seated-judge.webp" alt=""><img class="actor-mouth" src="art/seated-judge.webp" alt=""></div><span class="actor-label">Rechter</span><button type="button" class="court-hotspot" data-hotspot="judge" hidden></button></div>
-<div class="actor" data-seat="om"><div class="actor-motion"><img src="art/seated-prosecutor.webp" alt=""><img class="actor-mouth" src="art/seated-prosecutor.webp" alt=""></div><span class="actor-label">Parket</span><button type="button" class="court-hotspot" data-hotspot="om" hidden></button></div>
-<div class="actor" data-seat="def"><div class="actor-motion"><img src="art/seated-lawyer.webp" alt=""><img class="actor-mouth" src="art/seated-lawyer.webp" alt=""></div><span class="actor-label">Verdediging</span><button type="button" class="court-hotspot" data-hotspot="def" hidden></button></div>
+<div class="actor" data-seat="om"><div class="actor-motion"><img src="art/seated-prosecutor.webp" alt=""><img class="actor-mouth" src="art/seated-prosecutor.webp" alt=""></div><span class="actor-label" id="left-seat-label">Parket</span><button type="button" class="court-hotspot" data-hotspot="om" hidden></button></div>
+<div class="actor" data-seat="def"><div class="actor-motion"><img src="art/seated-lawyer.webp" alt=""><img class="actor-mouth" src="art/seated-lawyer.webp" alt=""></div><span class="actor-label" id="right-seat-label">Verdediging</span><button type="button" class="court-hotspot" data-hotspot="def" hidden></button></div>
 <div class="actor" data-seat="witness" hidden><div class="actor-motion"><img alt=""><img class="actor-mouth" alt=""></div><span class="actor-label"></span><button type="button" class="court-hotspot" data-hotspot="witness" hidden></button></div>
 </div>
 <div class="stage-console">
@@ -81,6 +81,7 @@ fieldset{border:0;padding:0;margin:16px 0}legend,label{font-weight:650}fieldset 
 <div class="layout"><section class="panel" id="scene" aria-labelledby="heading"></section><aside class="panel" id="dossier" aria-label="Dossier"></aside></div>
 </main>
 <script src="cases.js"></script>
+<script src="civil.js"></script>
 <script src="editor.js"></script>
 <script src="stage.js"></script>
 <script src="review.js"></script>
@@ -103,8 +104,8 @@ function renderCast() {
   courtStage.witness(witness?witnessPortrait(witness):null,witness?.name);
   document.querySelector('#court-cast').innerHTML =
     seat('Rechter','Jij',portraits.judge,!game.speaker)+
-    seat('Procureur des Konings',parties[0].name,portraits.om,game.speaker==='om')+
-    seat('Advocaat',parties[1].name,portraits.def,game.speaker==='def')+
+    seat(activeParties()[0].seat??'Procureur des Konings',activeParties()[0].name,portraits.om,game.speaker==='om')+
+    seat(activeParties()[1].seat??'Advocaat',activeParties()[1].name,portraits.def,game.speaker==='def')+
     seat('Getuigenbank',witness?.name??'Vrij',witness?witnessPortrait(witness):null,witness?.id===game.speaker);
 }
 function renderStageControls() {
@@ -119,15 +120,17 @@ function renderStageControls() {
   };
   const partyAction = game.phase===1 ? 'hear' : game.phase===2 ? 'plea' : '';
   const partyLabel = label => game.phase===2 ? 'Hoor het slotpleidooi van '+label : 'Geef het woord aan '+label;
-  hotspot('om',partyAction && partyAction+'-om',partyLabel('de procureur'));
-  hotspot('def',partyAction && (game.phase===1 || game.closed.includes('om')) ? partyAction+'-def' : '',partyLabel('de advocaat'));
+  hotspot('om',partyAction && partyAction+'-om',partyLabel(activeCase.civil?'de advocaat van Lotte':'de procureur'));
+  hotspot('def',partyAction && (game.phase===1 || game.closed.includes('om')) ? partyAction+'-def' : '',partyLabel(activeCase.civil?'de advocaat van Bram':'de advocaat'));
   hotspot('judge',game.phase===0?'start':game.phase===1 && heardBoth()?'close':game.phase===2 && game.closed.length===2?'judge':'',
     game.phase===0?'Open de zitting':game.phase===1?'Sluit het verhoor':'Ga naar het vonnis');
   hotspot('witness',game.phase===1 && witness?'question-menu':'','Stel een vraag aan '+(witness?.name??'de getuige'));
   if (game.phase===0) {
     panel.innerHTML = '<p>Klik op de rechter om de zitting te openen.</p>';
   } else if (game.phase===1) {
-    panel.innerHTML = '<p>De beklaagde geldt als onschuldig totdat de schuld is bewezen. Klik op de procureur of advocaat in de zaal om hun standpunten te horen.</p>'+
+    panel.innerHTML = (activeCase.civil
+      ? '<p>Lotte vraagt vergoeding. Zij moet de feiten achter haar vordering bewijzen. Klik op de twee advocaten om hun standpunten te horen.</p>'
+      : '<p>De beklaagde geldt als onschuldig totdat de schuld is bewezen. Klik op de procureur of advocaat in de zaal om hun standpunten te horen.</p>')+
       '<div class="stage-action-row"><strong>Roep een getuige op</strong>'+caseWitnesses().map(w=>control(w.name,'call-'+w.id)).join('')+'</div>'+
       (witness?'<div id="stage-questions" tabindex="-1"><div class="stage-action-row"><strong>Vragen aan '+escapeText(witness.name)+'</strong>'+
         witness.questions.map(([q,,parent],i)=>parent===undefined?control(q,'ask-'+witness.id+':'+i):'').join('')+'</div>'+
@@ -137,7 +140,9 @@ function renderStageControls() {
       '<div class="stage-action-row">'+(!game.photo?control('Bekijk het bewijsstuk','photo'):'')+
         (heardBoth()?control('Sluit het verhoor','close'):'')+'</div>';
   } else if (game.phase===2) {
-    panel.innerHTML = '<p>Klik op de procureur voor het slotpleidooi. De verdediging krijgt in een Belgische strafzaak het laatste woord.</p>'+
+    panel.innerHTML = (activeCase.civil
+      ? '<p>Hoor eerst de advocaat van Lotte en daarna die van Bram. Wat zeggen ze over de oorzaak en de herstelkosten?</p>'
+      : '<p>Klik op de procureur voor het slotpleidooi. De verdediging krijgt in een Belgische strafzaak het laatste woord.</p>')+
       (game.closed.length===2?'<div class="stage-action-row">'+control('Naar het vonnis','judge')+'</div>':'');
   } else panel.innerHTML = '';
 }
@@ -189,14 +194,17 @@ const dossier = document.querySelector('#dossier');
 const heading = title => '<h2 id="heading" tabindex="-1">'+title+'</h2>';
 const button = (label, action, secondary=false, disabled=false) =>
   '<button type="button" data-action="'+action+'"'+(secondary?' class="secondary"':'')+(disabled?' disabled':'')+'>'+escapeText(label)+'</button>';
-const heardBoth = () => parties.every(p => game.heard.includes(p.id));
+const activeParties = () => activeCase.civil ? civilCase.parties : parties;
+const civilChoices = {free:"Vordering afwijzen", guilty:"€ 180 schadevergoeding toekennen"};
+const verdictLabel = value => activeCase.civil ? civilChoices[value] : value==='free'?'Vrijspraak':'Schuldig';
+const heardBoth = () => activeParties().every(p => game.heard.includes(p.id));
 const answered = (w, i) => game.answers.includes(w.id+':'+i);
 const canAsk = (w, i) => {
   const question = w?.questions[i];
   return Boolean(question && (question[2]===undefined || answered(w,question[2])));
 };
 const caseWitnesses = () => activeCase.witnesses;
-const partyStatement = p => activeCase.parties?.[parties.indexOf(p)].statement ?? p.statement;
+const partyStatement = p => activeCase.civil ? p.statement : activeCase.parties?.[parties.indexOf(p)].statement ?? p.statement;
 const originalFacts = [
   {id:'schade', label:'Foto van de ruit en de baksteen', available:()=>game.photo, words:/foto|ruit|glas|baksteen|steen|schade/i, tip:'Wat bewijst de foto over de schade? Wat zegt hij over de dader?'},
   {id:'noor', label:'Verklaring van Noor', available:()=>game.answers.some(a=>a.startsWith('noor:')), words:/noor|keukenraam|eigenares|groene? jas/i, tip:'Leg uit wat Noor zelf waarnam en wat zij daaruit afleidde.'},
@@ -206,6 +214,14 @@ const originalFacts = [
 ];
 function evidenceFacts() {
   if (activeCase===original) return originalFacts;
+  if (activeCase.civil) return [
+    {id:'schade',label:activeCase.exhibitLabel,available:()=>game.photo,words:/factuur|rekening|180|montage/i,tip:'De factuur zegt iets over de prijs en het herstelde wiel. Wie zag wat er bij het rek gebeurde?'},
+    ...caseWitnesses().map((w,i)=>({id:w.id,label:'Verklaring van '+w.name,
+      available:()=>game.answers.some(a=>a.startsWith(w.id+':')),
+      words:[/adèle|wagen|doorgang|botsing/i,/raf|trainer|spatbord|voorwiel/i,/els|velg|fietsenmaker|vervangwiel/i][i],
+      tip:['Wat zag Adèle over de manier waarop Bram de wagen verplaatste?','Hoe helpt het onderscheid tussen voorwiel en achterwiel bij het beoordelen van Brams uitleg?','Welke schade zag Els en welk herstel was nodig?'][i]})),
+    {id:'def',label:'Verweer van Bram',available:()=>game.heard.includes('def'),words:/bram|verweer|eerder/i,tip:'Leg uit of Brams bezwaar over eerdere schade je oordeel verandert.'}
+  ];
   if (activeCase.custom) {
     const sourceWords = value => new RegExp(value.split(/\s+/).filter(w=>w.length>3).map(w=>w.replace(/[^\p{L}\p{N}]/gu,'')).filter(Boolean).join('|')||'(?!)','iu');
     return [
@@ -229,6 +245,14 @@ function review({verdict, reason, evidence}) {
   const cited = evidenceFacts().filter(f => f.available() && (evidence.includes(f.id) || f.words.test(reason)));
   const discussed = cited.filter(f => f.words.test(reason));
   const doubt = /twijfel|onzeker|onvoldoende|onduidelijk|geen bewijs|niet gezien|niet .*herken|niet .*bewijzen|niet .*zeker|kan .*niet/i.test(reason);
+  if (activeCase.civil) {
+    const cause = ['adele:0','adele:2','raf:0'].every(id=>game.answers.includes(id));
+    const cost = game.photo && game.answers.includes('els:0');
+    const assessment = cause && cost
+      ? verdict==='guilty'?'Je kunt de vordering toekennen als je uitlegt hoe de botsing, de eerdere toestand en de herstelkosten samen bewezen zijn.':'Je wijst de vordering af. Leg uit waarom de beschikbare verklaringen of de factuur je toch onvoldoende overtuigen.'
+      : 'Kijk welk onderdeel je bewijs nog mist: Brams onvoorzichtige handelen en de oorzaak van de schade, of de noodzaak en prijs van de herstelling. Je kunt het verhoor heropenen.';
+    return {assessment,cited,discussed,doubt};
+  }
   const agrees = verdict === (activeCase.supports?'guilty':'free');
   const keyTestimony = activeCase.supports && ['sam:0','sam:1','ines:0'].every(id=>game.answers.includes(id));
   const assessment = !activeCase.custom && activeCase.supports && !keyTestimony
@@ -239,6 +263,7 @@ function review({verdict, reason, evidence}) {
   return {assessment, cited, discussed, doubt};
 }
 function closing(id) {
+  if (activeCase.civil) return civilCase.closing[id==='om'?0:1];
   if (activeCase.custom) return id==='om' ? activeCase.prosecutionClosing : activeCase.defenseClosing;
   const recognition = game.answers.includes('sam:0');
   const intention = game.answers.includes('sam:1');
@@ -252,8 +277,8 @@ function closing(id) {
   return 'Vraag je af wie de handeling persoonlijk zag, onder welke omstandigheden en wat er over de bedoeling vaststaat.';
 }
 function setCase(next) {
-  courtStage.clear();
   activeCase = next;
+  courtStage.clear(activeCase.civil);
   game = newGame();
   document.querySelector('#designer').hidden = true;
   document.querySelector('#custom-editor').hidden = true;
@@ -273,10 +298,15 @@ document.querySelector('#case-form').addEventListener('submit', event => {
 });
 function render(focus=false, action='') {
   document.querySelector('#progress').innerHTML = phases.map((name,i)=>'<li '+(i===game.phase?'aria-current="step"':i<game.phase?'class="done"':'')+'>'+name+'</li>').join('');
-  document.querySelector('#offense').textContent = 'Correctionele rechtbank · '+activeCase.offense;
+  document.querySelector('#offense').textContent = (activeCase.civil?'Vredegerecht':'Correctionele rechtbank')+' · '+activeCase.offense;
   document.querySelector('#case-title').textContent = activeCase.title;
   document.querySelector('#premise').textContent = activeCase.intro;
   document.querySelector('#start-hearing').hidden = game.phase!==0;
+  const switchCase = document.querySelector('#switch-case');
+  switchCase.dataset.action = activeCase.civil?'original':'civil';
+  switchCase.textContent = activeCase.civil?'Speel de strafzaak':'Speel de burgerlijke zaak';
+  document.querySelector('#left-seat-label').textContent = activeCase.civil?'Advocaat van Lotte':'Parket';
+  document.querySelector('#right-seat-label').textContent = activeCase.civil?'Advocaat van Bram':'Verdediging';
   renderCast();
   renderStageControls();
   renderDossier();
@@ -296,16 +326,20 @@ function render(focus=false, action='') {
   }
 }
 function renderDossier() {
-  dossier.innerHTML = '<h3>Zaakdossier</h3><p><strong>Verdachte</strong><br>'+escapeText(activeCase.suspect)+'</p><p><strong>Beschuldiging</strong><br>'+escapeText(activeCase.allegation)+'</p>'+
-    (game.phase ? '<details '+(game.photo?'open':'')+'><summary>'+escapeText(activeCase.exhibitLabel??'Foto uit het dossier')+'</summary><p>'+ (game.photo?escapeText(activeCase.photo):button(activeCase.custom?'Bekijk het bewijsstuk':'Bekijk de foto','photo',true))+'</p></details><p><small>'+game.heard.length+' van 2 partijen gehoord<br>'+game.called.length+ ' van '+caseWitnesses().length+' getuigen opgeroepen</small></p>':'')+
-    '<p class="note"><small>Een fictieve strafzaak in vereenvoudigde vorm. Voor een veroordeling moeten beide onderdelen van de beschuldiging bewezen zijn, zonder redelijke twijfel.</small></p>';
+  dossier.innerHTML = '<h3>Zaakdossier</h3>'+
+    (activeCase.civil?'<p><strong>Eiser</strong><br>'+escapeText(activeCase.claimant)+'</p>':'')+
+    '<p><strong>'+(activeCase.civil?'Verweerder':'Verdachte')+'</strong><br>'+escapeText(activeCase.suspect)+'</p><p><strong>'+(activeCase.civil?'Vordering':'Beschuldiging')+'</strong><br>'+escapeText(activeCase.allegation)+'</p>'+
+    (game.phase ? '<details '+(game.photo?'open':'')+'><summary>'+escapeText(activeCase.exhibitLabel??'Foto uit het dossier')+'</summary><p>'+ (game.photo?escapeText(activeCase.photo):button(activeCase.custom || activeCase.civil?'Bekijk het bewijsstuk':'Bekijk de foto','photo',true))+'</p></details><p><small>'+game.heard.length+' van 2 partijen gehoord<br>'+game.called.length+ ' van '+caseWitnesses().length+' getuigen opgeroepen</small></p>':'')+
+    (activeCase.civil?'<p class="note"><small>In deze burgerlijke zaak beoordeel je een verzoek om schadevergoeding. Lotte moet haar vordering met voldoende zekerheid staven.</small></p>':'<p class="note"><small>Een fictieve strafzaak in vereenvoudigde vorm. Voor een veroordeling moeten beide onderdelen van de beschuldiging bewezen zijn, zonder redelijke twijfel.</small></p>');
 }
 function renderOpening() {
-  scene.innerHTML = heading('Jij bent de rechter')+'<p>Als rechter beslis je onafhankelijk. De beklaagde geldt als onschuldig totdat de schuld is bewezen. Lees de beschuldiging en hoor beide kanten voordat je oordeelt.</p><p>Geef beide partijen het woord in de volgorde die jij kiest. Roep getuigen op als je meer wilt weten. Aan het einde schrijf je je eigen vonnis.</p>';
+  scene.innerHTML = heading('Jij bent de rechter')+(activeCase.civil?
+    '<p>Lotte wil haar herstelkosten terug. Als vrederechter beslis jij of Bram aansprakelijk is voor de schade en of het gevraagde bedrag is aangetoond. Hoor beide partijen en onderzoek wat de getuigen en de factuur bewijzen.</p>':'<p>Als rechter beslis je onafhankelijk. De beklaagde geldt als onschuldig totdat de schuld is bewezen. Lees de beschuldiging en hoor beide kanten voordat je oordeelt.</p><p>Geef beide partijen het woord in de volgorde die jij kiest. Roep getuigen op als je meer wilt weten. Aan het einde schrijf je je eigen vonnis.</p>');
 }
 function renderHearing() {
-  scene.innerHTML = heading('Leid het verhoor')+'<p>Het parket licht de beschuldiging toe. De advocaat kan het bewijs betwisten. Vraag getuigen wat ze zelf zagen of hoorden. Na sommige antwoorden kun je doorvragen over afstand, licht of timing.</p>'+
-    parties.map(p=>character(p,portraits[p.id],game.heard.includes(p.id)
+  scene.innerHTML = heading('Leid het verhoor')+(activeCase.civil?
+    '<p>Zoek uit wat er bij het rek gebeurde, welke schade daardoor ontstond en wat het herstel kostte. Vraag door als een getuige iets zegt over eerdere schade.</p>':'<p>Het parket licht de beschuldiging toe. De advocaat kan het bewijs betwisten. Vraag getuigen wat ze zelf zagen of hoorden. Na sommige antwoorden kun je doorvragen over afstand, licht of timing.</p>')+
+    activeParties().map(p=>character(p,portraits[p.id],game.heard.includes(p.id)
       ? '<p tabindex="-1" data-reply="hear-'+p.id+'">“'+escapeText(partyStatement(p))+'”</p>'
       : button(p.action,'hear-'+p.id,true))).join('')+
     '<h3 style="margin-top:24px">Getuigen</h3>'+
@@ -319,17 +353,17 @@ function renderHearing() {
         }).join('')
       : button(w.action??'Roep '+w.name+' op','call-'+w.id,true))).join('')+
     '<div class="actions">'+button('Sluit het verhoor','close',false,!heardBoth())+'</div>'+
-    (heardBoth()?'':'<p><small>Hoor eerst de procureur en de verdediging.</small></p>');
+    (heardBoth()?'':'<p><small>Hoor eerst beide partijen.</small></p>');
 }
 function renderClosing() {
-  scene.innerHTML = heading('Hoor de slotpleidooien')+'<p>Hoor eerst de procureur. De verdediging krijgt het laatste woord. Weeg beide standpunten af voordat je beslist.</p>'+
-    parties.map(p=>character(p,portraits[p.id],game.closed.includes(p.id)
+  scene.innerHTML = heading('Hoor de slotpleidooien')+(activeCase.civil?'<p>Hoor de advocaat van Lotte en daarna die van Bram. Beoordeel hoe zij dezelfde feiten uitleggen.</p>':'<p>Hoor eerst de procureur. De verdediging krijgt het laatste woord. Weeg beide standpunten af voordat je beslist.</p>')+
+    activeParties().map(p=>character(p,portraits[p.id],game.closed.includes(p.id)
       ? '<p tabindex="-1" data-reply="plea-'+p.id+'">“'+escapeText(closing(p.id))+'”</p>'
       : button(p.action,'plea-'+p.id,true,p.id==='def' && !game.closed.includes('om')))).join('')+
     '<div class="actions">'+button('Naar het vonnis','judge',false,game.closed.length<2)+button('Heropen het verhoor','back',true)+'</div>';
 }
 function finding(name, label) {
-  return '<fieldset><legend>'+escapeText(label)+'</legend><label class="choice"><input required type="radio" name="'+name+'" value="yes"> Bewezen</label><label class="choice"><input type="radio" name="'+name+'" value="no"> Redelijke twijfel</label></fieldset>';
+  return '<fieldset><legend>'+escapeText(label)+'</legend><label class="choice"><input required type="radio" name="'+name+'" value="yes"> Bewezen</label><label class="choice"><input type="radio" name="'+name+'" value="no"> '+(activeCase.civil?'Onvoldoende bewezen':'Redelijke twijfel')+'</label></fieldset>';
 }
 function recordDraft() {
   const form = document.querySelector('#verdict');
@@ -343,7 +377,7 @@ function recordDraft() {
 }
 function renderVerdict() {
   scene.innerHTML = heading('Schrijf je vonnis')+'<p>De Belgische Grondwet vereist dat je een vonnis motiveert. Leg bij beide vragen uit welk bewijs je overtuigt, waar je nog twijfelt en hoe je het verweer hebt meegewogen.</p>'+
-    '<form id="verdict">'+finding('findingAct',activeCase.act)+finding('findingIntent',activeCase.intent)+'<fieldset><legend>Jouw beslissing</legend><label class="choice"><input required type="radio" name="decision" value="free"> Vrijspraak</label><label class="choice"><input type="radio" name="decision" value="guilty"> Schuldig aan het ten laste gelegde feit</label></fieldset>'+
+    '<form id="verdict">'+finding('findingAct',activeCase.act)+finding('findingIntent',activeCase.intent)+'<fieldset><legend>Jouw beslissing</legend><label class="choice"><input required type="radio" name="decision" value="free"> '+escapeText(verdictLabel('free'))+'</label><label class="choice"><input type="radio" name="decision" value="guilty"> '+escapeText(activeCase.civil?verdictLabel('guilty'):'Schuldig aan het ten laste gelegde feit')+'</label></fieldset>'+
     '<fieldset><legend>Welke stukken of verklaringen wegen mee?</legend><small>Je kunt meerdere opties aanvinken.</small>'+
     evidenceFacts().filter(f=>f.available()).map(f=>'<label class="choice"><input type="checkbox" name="evidence" value="'+f.id+'"> '+escapeText(f.label)+'</label>').join('')+'</fieldset>'+
     '<label for="reason">Jouw motivering</label><textarea id="reason" name="reason" required maxlength="1600" placeholder="Ik beslis dit omdat …"></textarea><p class="error" id="error" role="alert"></p>'+
@@ -364,11 +398,13 @@ function renderVerdict() {
       return;
     }
     game.phase = 4;
-    courtStage.clear();
+    courtStage.clear(activeCase.civil);
     render(true);
     courtStage.say({seat:'judge',name:'Rechter',
-      text:game.verdict==='free'?'De rechtbank spreekt de beklaagde vrij.':'De rechtbank verklaart de beklaagde schuldig.',
-      audio:'audio/verdict-'+game.verdict+'.mp3'});
+      text:activeCase.civil
+        ? game.verdict==='free'?'Het vredegerecht wijst de vordering af.':'Het vredegerecht kent 180 euro schadevergoeding toe.'
+        : game.verdict==='free'?'De rechtbank spreekt de beklaagde vrij.':'De rechtbank verklaart de beklaagde schuldig.',
+      audio:'audio/'+(activeCase.civil?'civil-':'')+'verdict-'+game.verdict+'.mp3'});
   });
 }
 function renderFeedback() {
@@ -376,27 +412,27 @@ function renderFeedback() {
   const proven = game.findingAct==='yes' && game.findingIntent==='yes';
   const consistent = proven === (game.verdict==='guilty');
   scene.innerHTML = heading('Feedback op je vonnis')+
-    '<div class="card"><h3>'+ (game.verdict==='free'?'Vrijspraak':'Schuldig')+'</h3><p id="quote" style="white-space:pre-wrap"></p><p>'+assessment+'</p><p>'+escapeText(activeCase.analysis)+'</p><p>'+ (consistent?'Je beslissing sluit aan bij je twee bevindingen.':'Controleer of je beslissing aansluit bij je bevindingen. Voor schuldig moeten beide onderdelen bewezen zijn.')+'</p></div>'+
+    '<div class="card"><h3>'+ escapeText(verdictLabel(game.verdict))+'</h3><p id="quote" style="white-space:pre-wrap"></p><p>'+assessment+'</p><p>'+escapeText(activeCase.analysis)+'</p><p>'+ (consistent?'Je beslissing sluit aan bij je twee bevindingen.':activeCase.civil?'Controleer je beslissing. Voor toewijzing moeten de aansprakelijkheid en het gevraagde bedrag voldoende bewezen zijn.':'Controleer of je beslissing aansluit bij je bevindingen. Voor schuldig moeten beide onderdelen bewezen zijn.')+'</p></div>'+
     '<div class="card"><h3>Je motivering</h3><ul><li>'+
     (discussed.length?'Je tekst verwijst mogelijk naar '+discussed.map(f=>escapeText(f.label.toLowerCase())).join(', ')+'. Leg per bron uit wat je eruit afleidt.':'Noem een concreet detail uit een verklaring of bewijsstuk en leg uit wat het voor je beslissing betekent.')+
-    '</li><li>'+(doubt?'Je tekst lijkt onzekerheid te benoemen. Maak duidelijk welke twijfel overblijft en waarom die voor je beslissing uitmaakt.':'Maak duidelijk waarover nog twijfel bestaat, bijvoorbeeld over de identiteit, de handeling of de bedoeling.')+
+    '</li><li>'+(doubt?'Je tekst lijkt onzekerheid te benoemen. Maak duidelijk welke twijfel overblijft en waarom die voor je beslissing uitmaakt.':(activeCase.civil?'Maak duidelijk wat nog onzeker is over de oorzaak van de schade of de kosten.':'Maak duidelijk waarover nog twijfel bestaat, bijvoorbeeld over de identiteit, de handeling of de bedoeling.'))+
     '</li><li>'+(game.answers.length?'Je hebt getuigen bevraagd. Vergelijk hun eigen waarnemingen met hun vermoedens.':'Je stelde geen vragen aan getuigen. Wat had een getuige kunnen verduidelijken?')+'</li>'+
     cited.map(f=>'<li>'+escapeText(f.tip)+'</li>').join('')+'</ul><small>De feedback gebruikt spelregels, je keuzes en trefwoorden in je tekst.</small></div>'+
     '<section class="card review-tools" id="review-tools" aria-labelledby="review-title"><h3 id="review-title">Laat ChatGPT je motivering bekijken</h3><p>Bekijk de opdracht met je vonnis en wat je op de zitting hebt onderzocht. Kopieer de tekst naar ChatGPT om feedback te krijgen.</p><details><summary>Bekijk de opdracht voor ChatGPT</summary><label for="review-prompt">Opdracht</label><textarea id="review-prompt" readonly></textarea><div class="actions"><button type="button" id="review-copy">Kopieer opdracht</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div><p id="review-status" role="status"></p></details></section>'+
-    '<details><summary>Bronnen bij deze zitting</summary><ul><li><a href="https://www.rechtbanken-tribunaux.be/nl/procedures-in-de-rechtbank/strafzaak">Hoven en Rechtbanken over de strafzitting</a></li><li><a href="https://www.senate.be/doc/const_nl.html">Belgische Grondwet, art. 149 en 151</a></li><li><a href="https://www.echr.coe.int/documents/d/echr/convention_nld">Europees Verdrag voor de Rechten van de Mens, art. 6</a></li></ul></details>'+
+    '<details><summary>Bronnen bij deze zitting</summary><ul><li>'+(activeCase.civil?'<a href="https://www.rechtbanken-tribunaux.be/nl/het-belgisch-rechtssysteem/vredegerecht">Hoven en Rechtbanken over het vredegerecht</a>':'<a href="https://www.rechtbanken-tribunaux.be/nl/procedures-in-de-rechtbank/strafzaak">Hoven en Rechtbanken over de strafzitting</a>')+'</li><li><a href="https://www.senate.be/doc/const_nl.html">Belgische Grondwet, art. 149 en 151</a></li><li><a href="https://www.echr.coe.int/documents/d/echr/convention_nld">Europees Verdrag voor de Rechten van de Mens, art. 6</a></li></ul></details>'+
     '<div class="actions">'+button('Herzie je vonnis','revise')+button('Speel opnieuw','reset',true)+'</div>';
   document.querySelector('#quote').textContent = game.reason.trim();
   attachVerdictReview({
-    title:activeCase.title, charge:activeCase.allegation,
+    title:activeCase.title, civil:activeCase.civil, charge:activeCase.allegation,
     examined: [
-      ...parties.filter(p=>game.heard.includes(p.id)).map(p=>({bron:p.role,tekst:partyStatement(p)})),
+      ...activeParties().filter(p=>game.heard.includes(p.id)).map(p=>({bron:p.role,tekst:partyStatement(p)})),
       ...caseWitnesses().flatMap(w=>w.questions.flatMap(([vraag,antwoord],i)=>answered(w,i)?[{bron:w.name,vraag,antwoord}]:[])),
       ...(game.photo?[{bron:activeCase.exhibitLabel??'Dossierfoto',tekst:activeCase.photo}]:[]),
-      ...parties.filter(p=>game.closed.includes(p.id)).map(p=>({bron:'Slotpleidooi: '+p.role,tekst:closing(p.id)}))
+      ...activeParties().filter(p=>game.closed.includes(p.id)).map(p=>({bron:'Slotpleidooi: '+p.role,tekst:closing(p.id)}))
     ],
     evidence:evidenceFacts().filter(f=>f.available() && game.evidence.includes(f.id)).map(f=>f.label),
     findings:[[activeCase.act,game.findingAct],[activeCase.intent,game.findingIntent]],
-    verdict:game.verdict==='free'?'Vrijspraak':'Schuldig',
+    verdict:verdictLabel(game.verdict),
     reason:game.reason.trim()
   });
 }
@@ -429,16 +465,17 @@ document.querySelector('main').addEventListener('click', event => {
     (panel.hidden ? document.querySelector('.hero [data-action=designer]') : document.querySelector('#theme')).focus();
     return;
   }
-  if (type==='original') { setCase(original); return; }
+  if (type==='civil') { setCase(civilCase); document.querySelector('#start-hearing').focus(); return; }
+  if (type==='original') { setCase(original); document.querySelector('#start-hearing').focus(); return; }
   if (type==='start' || type==='back') game.phase=1;
   if (type==='back') game.closed=[];
   if ((type==='judge' && game.closed.length===2) || type==='revise') game.phase=3;
   if (type==='close' && heardBoth()) game.phase=2;
-  if (type==='reset') { game = newGame(); courtStage.clear(); }
+  if (type==='reset') { game = newGame(); courtStage.clear(activeCase.civil); }
   if (['start','back','close','judge','revise'].includes(type)) {
     game.speaker='';
     game.witnessAtStand='';
-    courtStage.clear();
+    courtStage.clear(activeCase.civil);
   }
   if (['hear','call','plea'].includes(type)) game.speaker=id;
   if (type==='ask') game.speaker=id.split(':')[0];
@@ -453,30 +490,30 @@ document.querySelector('main').addEventListener('click', event => {
     if (source.dataset.stageAction) courtStage.say({seat:'',name:activeCase.exhibitLabel??'Bewijsstuk',text:activeCase.photo,silent:true,returnTo:'#stage-controls'});
     else document.querySelector('#dossier summary').focus();
   }
-  if (type==='start') courtStage.say({seat:'judge',name:'Rechter',text:'Ik open de zitting. Geef de procureur en de advocaat het woord.',audio:'audio/opening.mp3',returnTo:'#stage-controls'});
+  if (type==='start') courtStage.say({seat:'judge',name:'Rechter',text:activeCase.civil?'Ik open de zitting. We onderzoeken Lottes vraag om schadevergoeding. Geef beide advocaten het woord.':'Ik open de zitting. Geef de procureur en de advocaat het woord.',audio:activeCase.civil?'audio/civil-opening.mp3':'audio/opening.mp3',returnTo:'#stage-controls'});
   if (type==='hear' || type==='plea') {
-    const party = parties.find(p=>p.id===id);
+    const party = activeParties().find(p=>p.id===id);
     const line = type==='hear' ? partyStatement(party) : closing(id);
     courtStage.say({seat:id,name:party.name,text:line,
-      audio:activeCase===original
+      audio:activeCase.civil ? 'audio/civil-'+type+'-'+id+'.mp3' : activeCase===original
         ? 'audio/'+(type==='hear'?id:'plea-'+id+(id==='def' && game.answers.includes('ines:0')?'-camera':''))+'.mp3' : '',
       returnTo:source.dataset.stageAction?'#stage-controls':'[data-reply="'+action+'"]'});
   }
   if (type==='call') {
     const witness = caseWitnesses().find(w=>w.id===id);
     courtStage.say({seat:'judge',name:'Rechter',text:'Ik roep '+witness.name+' op. Neem plaats op de getuigenbank.',
-      audio:activeCase===original ? 'audio/call-'+id+'.mp3' : '',
+      audio:activeCase.civil ? 'audio/civil-call-'+id+'.mp3' : activeCase===original ? 'audio/call-'+id+'.mp3' : '',
       returnTo:source.dataset.stageAction?'#stage-questions':'[data-action="ask-'+id+':0"]'});
   }
   if (type==='ask') {
     const openedFollowups = examinedWitness.questions.some(([, ,parent])=>parent===Number(questionIndex));
     courtStage.say({seat:'witness',name:examinedWitness.name,text:examinedWitness.questions[Number(questionIndex)][1],
-      audio:activeCase===original ? 'audio/'+witnessId+'-'+questionIndex+'.mp3' : '',
+      audio:activeCase.civil ? 'audio/civil-'+witnessId+'-'+questionIndex+'.mp3' : activeCase===original ? 'audio/'+witnessId+'-'+questionIndex+'.mp3' : '',
       returnTo:source.dataset.stageAction?(openedFollowups?'#stage-followups':'#stage-questions'):'[data-reply="'+action+'"]'});
   }
 });
 initCaseEditor(setCase);
-courtStage.clear();
+courtStage.clear(activeCase.civil);
 render();
 </script>
 </body>

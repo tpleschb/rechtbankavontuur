@@ -106,11 +106,11 @@ function createCourtStage() {
       }
       actor.querySelector('.actor-label').textContent = name ?? '';
     },
-    clear() {
+    clear(civil=false) {
       stop();
       current = null;
       speaker.textContent = '';
-      subtitle.textContent = 'De rechter, het parket en de verdediging hebben plaatsgenomen.';
+      subtitle.textContent = civil?'De vrederechter en de advocaten van beide partijen hebben plaatsgenomen.':'De rechter, het parket en de verdediging hebben plaatsgenomen.';
       replay.disabled = true;
       back.hidden = true;
       voiceStatus.textContent = '';
