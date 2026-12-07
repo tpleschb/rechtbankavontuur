@@ -129,8 +129,11 @@ function renderStageControls() {
   } else if (game.phase===1) {
     panel.innerHTML = '<p>De beklaagde geldt als onschuldig totdat de schuld is bewezen. Klik op de procureur of advocaat in de zaal om hun standpunten te horen.</p>'+
       '<div class="stage-action-row"><strong>Roep een getuige op</strong>'+caseWitnesses().map(w=>control(w.name,'call-'+w.id)).join('')+'</div>'+
-      (witness?'<div class="stage-action-row" id="stage-questions" tabindex="-1"><strong>Wat heeft '+escapeText(witness.name)+' zelf gezien of gehoord?</strong>'+
-        witness.questions.map(([q],i)=>control(q,'ask-'+witness.id+':'+i)).join('')+'</div>':'')+
+      (witness?'<div id="stage-questions" tabindex="-1"><div class="stage-action-row"><strong>Vragen aan '+escapeText(witness.name)+'</strong>'+
+        witness.questions.map(([q,,parent],i)=>parent===undefined?control(q,'ask-'+witness.id+':'+i):'').join('')+'</div>'+
+        (witness.questions.some(([, ,parent],i)=>parent!==undefined && canAsk(witness,i))?
+          '<div class="stage-action-row stage-followups" id="stage-followups" tabindex="-1"><strong>Doorvragen</strong>'+
+          witness.questions.map(([q,,parent],i)=>parent!==undefined && canAsk(witness,i)?control(q,'ask-'+witness.id+':'+i):'').join('')+'</div>':'')+'</div>':'')+
       '<div class="stage-action-row">'+(!game.photo?control('Bekijk het bewijsstuk','photo'):'')+
         (heardBoth()?control('Sluit het verhoor','close'):'')+'</div>';
   } else if (game.phase===2) {
@@ -150,15 +153,22 @@ const parties = [
 const witnesses = [
   {id:'noor', name:'Noor Peeters', role:'Eigenares van de kas', action:'Roep Noor op', questions:[
     ['Wat zag u vlak voor de klap?', 'Ik zag door het keukenraam een groene jas bij de haag. Toen hoorde ik glas breken.'],
-    ['Zag u een gezicht of iemand gooien?', 'Nee. Ik dacht aan Elias omdat hij vaak zo’n jas draagt en we die middag ruzie hadden.']
+    ['Zag u een gezicht of iemand gooien?', 'Nee. Ik dacht aan Elias omdat hij vaak zo’n jas draagt en we die middag ruzie hadden.'],
+    ["Hoe ver stond u van de haag?", "Ongeveer twaalf meter. Ik stond binnen en keek door het keukenraam.", 0],
+    ["Hoeveel licht was er bij de haag?", "Het begon te schemeren. De buitenlamp scheen op de kas, maar het pad bij de haag lag in de schaduw.", 0],
+    ["Wat aan de jas deed u aan Elias denken?", "De kleur. Ik zag geen logo of ander kenmerk waardoor ik zeker wist dat het zijn jas was.", 1]
   ]},
   {id:'sam', name:'Sam Willems', role:'Buur aan de overkant', action:'Roep Sam op', questions:[
     ['Waar was u toen u glas hoorde breken?', 'Op de oprit. Ik hoorde een klap en zag iemand in een groene jas weglopen.'],
-    ['Herkende u die persoon?', 'Nee, de straatlamp was uit. Ik kon ook niet zien waar die persoon vandaan kwam.']
+    ['Herkende u die persoon?', 'Nee, de straatlamp was uit. Ik kon ook niet zien waar die persoon vandaan kwam.'],
+    ["Hoeveel tijd zat er tussen de klap en wat u zag?", "Ik keek pas op na de klap. Een paar seconden later zag ik iemand op straat.", 0],
+    ["Kon u zien aan welke kant van de haag die persoon liep?", "Nee. Vanaf de oprit zag ik alleen het voetpad. De haag ontnam me het zicht op de tuin.", 1]
   ]},
   {id:'ines', name:'Ines Jacobs', role:'Buurtbewoner met een deurbelcamera', action:'Roep Ines op', questions:[
     ['Wat staat er op de beelden?', 'Rond het tijdstip van de klap lopen twee mensen met een groene jas door de straat. De beelden zijn onscherp.'],
-    ['Zien we de kas of een worp?', 'Nee. De camera kijkt naar het voetpad. Het schuurtje valt ook buiten beeld.']
+    ['Zien we de kas of een worp?', 'Nee. De camera kijkt naar het voetpad. Het schuurtje valt ook buiten beeld.'],
+    ["Hoe zeker bent u van de tijd op de opname?", "De klok van de camera liep twee minuten voor op mijn telefoon. Ik heb dat die avond nagekeken.", 0],
+    ["Kunt u de twee personen op de beelden uit elkaar houden?", "Ze liepen in verschillende richtingen. Hun gezichten en de details van hun jassen zijn te onscherp om hen te herkennen.", 0]
   ]}
 ];
 const original = {
@@ -181,6 +191,10 @@ const button = (label, action, secondary=false, disabled=false) =>
   '<button type="button" data-action="'+action+'"'+(secondary?' class="secondary"':'')+(disabled?' disabled':'')+'>'+escapeText(label)+'</button>';
 const heardBoth = () => parties.every(p => game.heard.includes(p.id));
 const answered = (w, i) => game.answers.includes(w.id+':'+i);
+const canAsk = (w, i) => {
+  const question = w?.questions[i];
+  return Boolean(question && (question[2]===undefined || answered(w,question[2])));
+};
 const caseWitnesses = () => activeCase.witnesses;
 const partyStatement = p => activeCase.parties?.[parties.indexOf(p)].statement ?? p.statement;
 const originalFacts = [
@@ -290,17 +304,18 @@ function renderOpening() {
   scene.innerHTML = heading('Jij bent de rechter')+'<p>Als rechter beslis je onafhankelijk. De beklaagde geldt als onschuldig totdat de schuld is bewezen. Lees de beschuldiging en hoor beide kanten voordat je oordeelt.</p><p>Geef beide partijen het woord in de volgorde die jij kiest. Roep getuigen op als je meer wilt weten. Aan het einde schrijf je je eigen vonnis.</p>';
 }
 function renderHearing() {
-  scene.innerHTML = heading('Leid het verhoor')+'<p>Het parket licht de beschuldiging toe. De advocaat kan het bewijs betwisten. Vraag getuigen wat ze zelf zagen of hoorden en wat ze alleen vermoeden.</p>'+
+  scene.innerHTML = heading('Leid het verhoor')+'<p>Het parket licht de beschuldiging toe. De advocaat kan het bewijs betwisten. Vraag getuigen wat ze zelf zagen of hoorden. Na sommige antwoorden kun je doorvragen over afstand, licht of timing.</p>'+
     parties.map(p=>character(p,portraits[p.id],game.heard.includes(p.id)
       ? '<p tabindex="-1" data-reply="hear-'+p.id+'">“'+escapeText(partyStatement(p))+'”</p>'
       : button(p.action,'hear-'+p.id,true))).join('')+
     '<h3 style="margin-top:24px">Getuigen</h3>'+
     caseWitnesses().map(w=>character(w,witnessPortrait(w),game.called.includes(w.id)
-      ? w.questions.map(([q,a],i)=>{
+      ? w.questions.map(([q,a,parent],i)=>{
+          if (!canAsk(w,i)) return '';
           const action='ask-'+w.id+':'+i;
           return answered(w,i)
             ? '<div tabindex="-1" data-reply="'+action+'"><strong>'+escapeText(q)+'</strong><p>“'+escapeText(a)+'”</p></div>'
-            : '<div class="actions">'+button(q,action,true)+'</div>';
+            : '<div class="actions">'+button(parent===undefined?q:'Doorvragen: '+q,action,true)+'</div>';
         }).join('')
       : button(w.action??'Roep '+w.name+' op','call-'+w.id,true))).join('')+
     '<div class="actions">'+button('Sluit het verhoor','close',false,!heardBoth())+'</div>'+
@@ -390,11 +405,14 @@ document.querySelector('main').addEventListener('click', event => {
   const action = source?.dataset.action ?? source?.dataset.stageAction;
   if (!action) return;
   if (action==='question-menu') {
-    document.querySelector('#stage-questions button')?.focus();
+    (document.querySelector('#stage-followups button') ?? document.querySelector('#stage-questions button'))?.focus();
     return;
   }
   if (action==='plea-def' && !game.closed.includes('om')) return;
   const [type,id] = action.split('-');
+  const [witnessId, questionIndex] = type==='ask' ? id.split(':') : [];
+  const examinedWitness = caseWitnesses().find(w=>w.id===witnessId);
+  if (type==='ask' && (game.phase!==1 || !game.called.includes(witnessId) || !canAsk(examinedWitness,Number(questionIndex)))) return;
   recordDraft();
   if (type==='custom') {
     const editor=document.querySelector('#custom-editor');
@@ -451,11 +469,10 @@ document.querySelector('main').addEventListener('click', event => {
       returnTo:source.dataset.stageAction?'#stage-questions':'[data-action="ask-'+id+':0"]'});
   }
   if (type==='ask') {
-    const [witnessId, question] = id.split(':');
-    const witness = caseWitnesses().find(w=>w.id===witnessId);
-    courtStage.say({seat:'witness',name:witness.name,text:witness.questions[Number(question)][1],
-      audio:activeCase===original ? 'audio/'+witnessId+'-'+question+'.mp3' : '',
-      returnTo:source.dataset.stageAction?'#stage-controls':'[data-reply="'+action+'"]'});
+    const openedFollowups = examinedWitness.questions.some(([, ,parent])=>parent===Number(questionIndex));
+    courtStage.say({seat:'witness',name:examinedWitness.name,text:examinedWitness.questions[Number(questionIndex)][1],
+      audio:activeCase===original ? 'audio/'+witnessId+'-'+questionIndex+'.mp3' : '',
+      returnTo:source.dataset.stageAction?(openedFollowups?'#stage-followups':'#stage-questions'):'[data-reply="'+action+'"]'});
   }
 });
 initCaseEditor(setCase);

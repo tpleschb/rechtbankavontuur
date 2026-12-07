@@ -39,15 +39,22 @@ function buildCase(brief, variant, cast, time) {
     witnesses:[
       {id:'noor', name:owner, role:'Melder en verantwoordelijke voor het voorwerp', questions:[
         ['Wat hebt u zelf vastgesteld?', 'Ik merkte de '+(theft?'verdwijning':'schade')+' '+timeText+' en herkende het voorwerp aan '+brief.prop+'.'],
-        ['Hebt u de handeling gezien?', 'Nee. Ik zag '+suspect+' eerder in de buurt, maar was er tijdens de gebeurtenis niet bij.']
+        ['Hebt u de handeling gezien?', 'Nee. Ik zag '+suspect+' eerder in de buurt, maar was er tijdens de gebeurtenis niet bij.'],
+        ['Toen u de '+(theft?'verdwijning':'schade')+' merkte, wist u toen ook wanneer het was gebeurd?', 'Nee. Ik weet wanneer ik het merkte. Hoe lang het daarvoor al gebeurd was, kan ik niet zeggen.',0]
       ]},
       {id:'sam', name:witness, role:'Getuige ter plaatse', questions:[
         ['Wat kon u zien en wie herkende u?', statements.identity],
-        ['Waaruit leidt u de bedoeling af?', statements.intent]
+        ['Waaruit leidt u de bedoeling af?', statements.intent],
+        ['Had u de persoon de hele tijd in beeld?', supports || accident
+          ? 'Ik zag de handeling van dichtbij. Wat die persoon daarvoor deed, heb ik niet gezien.'
+          : 'Nee. Een geparkeerde bestelwagen ontnam me het zicht zodra die persoon de hoek omging.',0]
       ]},
       {id:'ines', name:keeper, role:'Beheerder van de camera', questions:[
         ['Wat is er op de beelden te zien?', statements.record],
-        ['Hoe weet u of het tijdstip klopt?', 'Ik vergeleek het tijdstip op de camera met een testopname die ik dezelfde middag maakte. De klok liep hoogstens een minuut achter.']
+        ['Hoe weet u of het tijdstip klopt?', 'Ik vergeleek het tijdstip op de camera met een testopname die ik dezelfde middag maakte. De klok liep hoogstens een minuut achter.'],
+        ['Wat kan de opname niet bevestigen?', supports || accident
+          ? 'Je ziet de handeling, maar zonder geluid kun je niet horen wat voordien gezegd is.'
+          : 'De opname toont alleen wie voorbijliep. Je ziet niet wie bij het voorwerp kwam.',0]
       ]}
     ],
     analysis: supports

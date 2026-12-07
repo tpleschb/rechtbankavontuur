@@ -16,7 +16,7 @@ const exampleCase = {
   analysis:'Het logboek en de waarneming ondersteunen dat Jules de pas gebruikte. Dani kan niet bevestigen dat Jules wist dat de toestemming alleen voor de voorraadkamer gold. Daardoor blijft de wetenschap van het toegangsverbod onzeker.',
   witnesses:[
     {name:'Dani Vos', role:'Vrijwilliger en eigenaar van de pas', questions:[
-      {question:'Waarom gaf u uw pas aan Jules?', answer:'Ik vroeg Jules om dozen weg te zetten. Mijn pas opende ook de voorraadkamer.'},
+      {question:'Waarom gaf u uw pas aan Jules?', answer:'Ik vroeg Jules om dozen weg te zetten. Mijn pas opende ook de voorraadkamer.', followUp:{question:'Was u erbij toen Jules de pas gebruikte?', answer:'Nee. Ik was toen bij de ingang en kon de archiefdeur niet zien.'}},
       {question:'Hebt u uitgelegd waar Jules mocht komen?', answer:'Ik wees in de richting van de voorraadkamer. Ik weet niet of Jules hoorde dat ik alleen die kamer bedoelde.'}
     ]},
     {name:'Nina Smet', role:'Medewerker bij het archief', questions:[
@@ -58,7 +58,13 @@ function readCase(raw) {
     }
     return {
       name, role:textField(w.role,'rol van '+name), id:'custom'+i,
-      questions:w.questions.map(q=>[textField(q?.question,'vraag aan '+name),textField(q?.answer,'antwoord van '+name)])
+      questions:[
+        ...w.questions.map(q=>[textField(q?.question,'vraag aan '+name),textField(q?.answer,'antwoord van '+name)]),
+        ...w.questions.flatMap((q,i)=>q.followUp==null?[]:[[
+          textField(q.followUp.question,'vervolgvraag aan '+name),
+          textField(q.followUp.answer,'antwoord op de vervolgvraag van '+name),i
+        ]])
+      ]
     };
   });
   return {...result, custom:true, parties:[{statement:result.prosecution},{statement:result.defense}]};
@@ -79,10 +85,14 @@ function initCaseEditor(startCase) {
     if (target.children.length>=8) { message.textContent='Een getuige kan maximaal acht vragen krijgen.'; return; }
     const row = document.createElement('div');
     row.className='question-row';
-    row.innerHTML=field('question','Vraag')+field('answer','Antwoord',true)+'<button type="button" class="secondary" data-editor="remove-question">Verwijder vraag</button>';
+    row.innerHTML=field('question','Vraag')+field('answer','Antwoord',true)+
+      '<details><summary>Vervolgvraag toevoegen</summary><label>Vervolgvraag<input type="text" name="follow-question" maxlength="2400"></label><label>Antwoord<textarea name="follow-answer" maxlength="2400"></textarea></label></details><button type="button" class="secondary" data-editor="remove-question">Verwijder vraag</button>';
     target.append(row);
     row.querySelector('[name="question"]').value=values.question??'';
     row.querySelector('[name="answer"]').value=values.answer??'';
+    row.querySelector('[name="follow-question"]').value=values.followUp?.question??'';
+    row.querySelector('[name="follow-answer"]').value=values.followUp?.answer??'';
+    row.querySelector('details').open=Boolean(values.followUp);
   }
   function addWitness(values={questions:[{}]}) {
     if (people.children.length>=8) { message.textContent='Het dossier kan maximaal acht getuigen bevatten.'; return; }
@@ -108,7 +118,15 @@ function initCaseEditor(startCase) {
     raw.supports=data.get('supports')==='true';
     raw.witnesses=Array.from(people.children,w=>{
       const value=(el,key)=>el.querySelector('[name="'+key+'"]').value;
-      return {name:value(w,'name'),role:value(w,'role'),questions:Array.from(w.querySelectorAll('.question-row'),q=>({question:value(q,'question'),answer:value(q,'answer')}))};
+      return {name:value(w,'name'),role:value(w,'role'),questions:Array.from(w.querySelectorAll('.question-row'),q=>{
+        const question=value(q,'question');
+        const answer=value(q,'answer');
+        const followQuestion=value(q,'follow-question').trim();
+        const followAnswer=value(q,'follow-answer').trim();
+        return followQuestion || followAnswer
+          ? {question,answer,followUp:{question:followQuestion,answer:followAnswer}}
+          : {question,answer};
+      })};
     });
     return raw;
   }
@@ -134,7 +152,7 @@ function initCaseEditor(startCase) {
       if(action==='remove-witness') witness.remove();
       if(action==='example') { fill(exampleCase); message.textContent='Het voorbeelddossier staat in de velden.'; }
       if(action==='prompt') {
-        prompt.value='Bedenk een volledig nieuwe, fictieve, Nederlandstalige strafzaak voor een toegankelijk rechtbankspel. Vertrek van dit idee: '+(idea.value.trim()||'verzin zelf een originele situatie en beschuldiging')+'. Schrijf neutrale, duidelijke vragen met concrete antwoorden, geef beide partijen geloofwaardige standpunten en leg uit welke twijfel overblijft. Gebruik één tot acht getuigen en per getuige één tot acht vragen. De speler hoort alleen de verklaringen die zij zelf opvraagt. Geef uitsluitend een geldig JSON-object. Gebruik exact deze velden en structuren, maar verzin alle inhoud opnieuw:\n'+JSON.stringify(exampleCase,null,2);
+        prompt.value='Bedenk een volledig nieuwe, fictieve, Nederlandstalige strafzaak voor een toegankelijk rechtbankspel. Vertrek van dit idee: '+(idea.value.trim()||'verzin zelf een originele situatie en beschuldiging')+'. Schrijf neutrale, duidelijke vragen met concrete antwoorden, geef beide partijen geloofwaardige standpunten en leg uit welke twijfel overblijft. Gebruik één tot acht getuigen en per getuige één tot acht vragen. Voeg waar zinvol per vraag een vervolg toe als optioneel followUp-object met question en answer. De speler hoort alleen de verklaringen die zij zelf opvraagt. Geef uitsluitend een geldig JSON-object. Gebruik exact deze velden en structuren, maar verzin alle inhoud opnieuw:\n'+JSON.stringify(exampleCase,null,2);
         prompt.hidden=false;
         prompt.focus(); prompt.select();
         try { await navigator.clipboard.writeText(prompt.value); message.textContent='De opdracht is gekopieerd. Open ChatGPT en plak de opdracht daar.'; }

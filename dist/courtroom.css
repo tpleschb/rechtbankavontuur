@@ -155,3 +155,5 @@ aside.panel { position:sticky; top:14px; }
 .stage-action-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:8px; }
 .stage-action-row button { padding:6px 9px; font-size:.875rem; border-color:#a88b62; background:#393a2d; }
 .review-tools textarea { min-height:10rem; }
+.stage-action-row.stage-followups { border-left:3px solid var(--gold); padding-left:10px; }
+.stage-followups strong { color:var(--gold); }
